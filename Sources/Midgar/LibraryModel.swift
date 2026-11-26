@@ -19,10 +19,11 @@ final class EditorState: ObservableObject {
 
     init(bookId: String, chapter: Chapter?) {
         self.bookId = bookId
+        let title = chapter?.title ?? "", text = chapter?.content ?? "", isInfo = chapter?.isInfo ?? false
         chapterId = chapter?.id
-        title = chapter?.title ?? ""
-        text = chapter?.content ?? ""
-        isInfo = chapter?.isInfo ?? false
+        self.title = title
+        self.text = text
+        self.isInfo = isInfo
         saved = (title, text, isInfo)
     }
 
