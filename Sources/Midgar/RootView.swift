@@ -264,30 +264,45 @@ struct BookOverview: View {
     @EnvironmentObject var model: LibraryModel
     let book: Book
 
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(book.title).font(.largeTitle.bold()).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(countsLabel(book)).foregroundStyle(.secondary)
+            if !book.description.isEmpty {
+                Text(book.description).font(.title3).foregroundStyle(.secondary).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 520, alignment: .leading)
+            }
+            HStack(spacing: 8) {
+                Button("New Chapter") { model.newChapter() }.buttonStyle(.borderedProminent)
+                Button("Import Markdown…") { model.importMarkdown() }
+                Button("Edit Details…") { model.editBook() }
+            }
+            .fixedSize()                      // never truncate the button labels
+            .padding(.top, 8)
+            if !model.chapters.isEmpty {
+                Text("Pick a chapter to start reading.").foregroundStyle(.secondary).padding(.top, 4)
+            }
+        }
+    }
+
     var body: some View {
         ScrollView {
-            HStack(alignment: .top, spacing: 32) {
-                CoverView(book: book, width: 180, showTitle: true)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(book.title).font(.largeTitle.bold()).textSelection(.enabled)
-                    Text(countsLabel(book)).foregroundStyle(.secondary)
-                    if !book.description.isEmpty {
-                        Text(book.description).font(.title3).foregroundStyle(.secondary).textSelection(.enabled)
-                            .frame(maxWidth: 520, alignment: .leading)
-                    }
-                    HStack(spacing: 10) {
-                        Button("New Chapter") { model.newChapter() }.buttonStyle(.borderedProminent)
-                        Button("Import Markdown…") { model.importMarkdown() }
-                        Button("Edit Details…") { model.editBook() }
-                    }
-                    .padding(.top, 8)
-                    if !model.chapters.isEmpty {
-                        Text("Pick a chapter to start reading.").foregroundStyle(.secondary).padding(.top, 4)
-                    }
+            // Side by side when there's room; cover above the details in a narrow window.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 32) {
+                    CoverView(book: book, width: 170, showTitle: true)
+                    details.frame(minWidth: 380, alignment: .leading)
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 24) {
+                    CoverView(book: book, width: 150, showTitle: true)
+                    details
+                }
             }
-            .padding(48)
+            .padding(40)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
