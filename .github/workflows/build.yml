@@ -23,7 +23,7 @@ jobs:
     container: swift:6.0-noble       # Apple's official Swift image
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install SQLite and zlib headers
         run: apt-get update -qq && apt-get install -y -qq libsqlite3-dev zlib1g-dev
       - name: Test core (storage, Markdown, import/export, interop with the Arch and Windows apps)
@@ -34,7 +34,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Version
         id: v
@@ -85,14 +85,14 @@ jobs:
 
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: screenshots
           path: shots/*.png
           retention-days: 14
 
       - name: Upload app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Midgar-${{ steps.v.outputs.version }}-macOS
           path: |
