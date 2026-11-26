@@ -1,0 +1,110 @@
+name: Build
+
+# Core tests run on Linux (cheap). The macOS job builds the universal app, walks through every
+# screen with a picture of each, and makes a .dmg + .zip. macOS minutes count 10x on private
+# repositories, so it runs only for pull requests, development branches, release tags and on demand.
+on:
+  push:
+    branches: ["claude/**"]
+    tags: ["v*", "V*", "[0-9]*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write   # only used to create a Release when a version tag is pushed
+
+jobs:
+  core-tests:
+    runs-on: ubuntu-24.04
+    container: swift:6.0-noble       # Apple's official Swift image
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SQLite and zlib headers
+        run: apt-get update -qq && apt-get install -y -qq libsqlite3-dev zlib1g-dev
+      - name: Test core (storage, Markdown, import/export, interop with the Arch and Windows apps)
+        run: swift test
+
+  macos-app:
+    needs: core-tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          # Release tags may be written v1.2.3, v.1.2.3, V1.2.3 or 1.2.3 (optionally with -beta.1 etc).
+          if [ "$REF_TYPE" = "tag" ]; then
+            v=$(printf '%s' "$REF_NAME" | sed -E 's/^[vV]\.?//')
+            if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+              echo "::error::Release tag '$REF_NAME' isn't a version number. Use a tag like v1.0.0."
+              exit 1
+            fi
+          else
+            v="2.0.0-dev.$RUN_NUMBER"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "build=$RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Build app, disk image and zip
+        run: scripts/make-app.sh "${{ steps.v.outputs.version }}" "${{ steps.v.outputs.build }}"
+
+      - name: Smoke test (launch, visit every screen, picture of each)
+        run: |
+          export MIDGAR_DATA_DIR="$RUNNER_TEMP/midgar-smoke"
+          export MIDGAR_SMOKE=1
+          mkdir -p "$MIDGAR_DATA_DIR" shots
+          dist/Midgar.app/Contents/MacOS/Midgar &
+          pid=$!
+          status=1
+          for i in $(seq 1 180); do
+            if [ -f "$MIDGAR_DATA_DIR/smoke-finished" ]; then status=0; break; fi
+            if [ -f "$MIDGAR_DATA_DIR/smoke-failed" ]; then echo "::error::$(cat "$MIDGAR_DATA_DIR/smoke-failed")"; break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then echo "::error::Midgar exited early"; break; fi
+            sleep 1
+          done
+          [ "$i" = 180 ] && echo "::error::Smoke test timed out"
+          cp "$MIDGAR_DATA_DIR"/step-*.png shots/ 2>/dev/null || true
+          echo "----- midgar.log -----"; cat "$MIDGAR_DATA_DIR/midgar.log" 2>/dev/null || echo "(no log)"
+          kill "$pid" 2>/dev/null || true
+          if [ $status -ne 0 ]; then
+            echo "----- recent crash reports -----"
+            ls -t ~/Library/Logs/DiagnosticReports/Midgar* 2>/dev/null | head -1 | xargs -I{} head -60 {} || true
+          fi
+          exit $status
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/*.png
+          retention-days: 14
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Midgar-${{ steps.v.outputs.version }}-macOS
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          retention-days: 30
+
+      - name: Publish release (tags only)
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.dmg
+            dist/*.zip
+          generate_release_notes: true

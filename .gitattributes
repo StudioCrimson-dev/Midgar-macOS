@@ -1,0 +1,5 @@
+* text=auto
+Tests/MidgarCoreTests/Fixtures/** -text
+*.midgar binary
+*.zip binary
+*.png binary
