@@ -18,6 +18,12 @@ public struct Book: Identifiable, Hashable {
     public var chapterCount: Int
     public var infoCount: Int
     public var regularCount: Int { chapterCount - infoCount }
+
+    public init(id: String, title: String, description: String, coverId: String?, position: Int,
+                updatedAt: Double, chapterCount: Int, infoCount: Int) {
+        self.id = id; self.title = title; self.description = description; self.coverId = coverId
+        self.position = position; self.updatedAt = updatedAt; self.chapterCount = chapterCount; self.infoCount = infoCount
+    }
 }
 
 public struct Chapter: Identifiable, Hashable {
@@ -28,6 +34,11 @@ public struct Chapter: Identifiable, Hashable {
     public var isInfo: Bool
     public var position: Int
     public var updatedAt: Double
+
+    public init(id: String, bookId: String, title: String, content: String, isInfo: Bool, position: Int, updatedAt: Double) {
+        self.id = id; self.bookId = bookId; self.title = title; self.content = content
+        self.isInfo = isInfo; self.position = position; self.updatedAt = updatedAt
+    }
 }
 
 public struct SearchHit: Identifiable, Hashable {
