@@ -1,7 +1,7 @@
 # Midgar for macOS
 
 A quiet, private place to write and read your own books — the macOS edition of
-[Midgar](https://github.com/StudioCrimson-dev/The-Library), built natively in
+[Midgar](https://github.com/StudioCrimson-dev/Midgar), built natively in
 Swift and SwiftUI. It runs natively on Apple Silicon and Intel Macs, no
 emulation or compatibility layers.
 
@@ -50,6 +50,32 @@ use System Settings instead:
 
 <!-- When Midgar is signed and notarised with a Developer ID, this whole
      "Opening Midgar the first time" section can be removed. -->
+
+## Updating
+
+Midgar never checks for updates by itself (it makes no network connections),
+so updating is a quick manual step. Your library is never touched by an
+update — it lives in `~/Library/Application Support/Midgar`, separate from the
+app.
+
+1. Quit Midgar (`⌘Q`) — it will ask to save any unsaved chapter.
+2. Download the newest `Midgar-<version>.dmg` from the **Releases** page and
+   open it.
+3. Drag **Midgar** into **Applications** and choose **Replace** when asked.
+4. Open the new version the way you opened the first one (see
+   [Opening Midgar the first time](#opening-midgar-the-first-time)). Because
+   Midgar isn't signed with a Developer ID yet, macOS asks you to approve each
+   new version once.
+
+To check which version you have, choose **Midgar → About Midgar** in the menu
+bar.
+
+**Get notified about new versions:** on the repository page click
+**Watch → Custom → Releases**. GitHub will then email you when a new release
+is published.
+
+**Optional — before a big update**, make a backup with *File → Back Up
+Library…* (`⇧⌘B`). Midgar also keeps a daily snapshot automatically.
 
 ## Features
 
@@ -151,4 +177,25 @@ The core library and its tests also build on Linux (`swift test`).
 
 ## License
 
-None yet — the code is private.
+Midgar is free software, licensed under the **GNU General Public License,
+version 3 or (at your option) any later version** (GPL-3.0-or-later).
+
+```
+Copyright (C) 2026 Studio Crimson
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with
+this program (see `LICENSE`). If not, see <https://www.gnu.org/licenses/>.
+
+The name "Midgar" and the Midgar icon identify the official apps. If you
+distribute a modified version, please give it a different name and icon so
+people can tell it apart from the original.
+```

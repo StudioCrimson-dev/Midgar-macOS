@@ -16,6 +16,6 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSSupportsAutomaticTermination</key><false/>
-    <key>NSHumanReadableCopyright</key><string>© Studio Crimson</string>
+    <key>NSHumanReadableCopyright</key><string>© 2026 Studio Crimson. Licensed under GPL-3.0-or-later.</string>
 </dict>
 </plist>
