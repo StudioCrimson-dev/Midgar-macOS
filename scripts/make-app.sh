@@ -16,6 +16,7 @@ cp "$BIN" "$APP/Contents/MacOS/Midgar"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" packaging/Info.plist > "$APP/Contents/Info.plist"
 iconutil -c icns packaging/Midgar.iconset -o "$APP/Contents/Resources/Midgar.icns"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
+cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
 
 # Ad-hoc signature: required for Apple Silicon. Not a Developer ID — see README for opening it.
 codesign --force --deep --sign - "$APP"
@@ -27,6 +28,7 @@ STAGE="dist/dmg"
 mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
+cp LICENSE "$STAGE/LICENSE.txt"
 hdiutil create -volname "Midgar" -srcfolder "$STAGE" -ov -format UDZO "dist/Midgar-$VERSION.dmg"
 rm -rf "$STAGE"
 
