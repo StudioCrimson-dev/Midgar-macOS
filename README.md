@@ -1,7 +1,7 @@
 # Midgar for macOS
 
 A quiet, private place to write and read your own books — the macOS edition of
-[Midgar](https://github.com/StudioCrimson-dev/The-Library), built natively in
+[Midgar](https://github.com/StudioCrimson-dev/Midgar), built natively in
 Swift and SwiftUI. It runs natively on Apple Silicon and Intel Macs, no
 emulation or compatibility layers.
 
@@ -50,6 +50,32 @@ use System Settings instead:
 
 <!-- When Midgar is signed and notarised with a Developer ID, this whole
      "Opening Midgar the first time" section can be removed. -->
+
+## Updating
+
+Midgar never checks for updates by itself (it makes no network connections),
+so updating is a quick manual step. Your library is never touched by an
+update — it lives in `~/Library/Application Support/Midgar`, separate from the
+app.
+
+1. Quit Midgar (`⌘Q`) — it will ask to save any unsaved chapter.
+2. Download the newest `Midgar-<version>.dmg` from the **Releases** page and
+   open it.
+3. Drag **Midgar** into **Applications** and choose **Replace** when asked.
+4. Open the new version the way you opened the first one (see
+   [Opening Midgar the first time](#opening-midgar-the-first-time)). Because
+   Midgar isn't signed with a Developer ID yet, macOS asks you to approve each
+   new version once.
+
+To check which version you have, choose **Midgar → About Midgar** in the menu
+bar.
+
+**Get notified about new versions:** on the repository page click
+**Watch → Custom → Releases**. GitHub will then email you when a new release
+is published.
+
+**Optional — before a big update**, make a backup with *File → Back Up
+Library…* (`⇧⌘B`). Midgar also keeps a daily snapshot automatically.
 
 ## Features
 

@@ -1,7 +1,7 @@
 """Verify that a backup written by the macOS app opens in the Arch (Python) app.
 
 Usage: MIDGAR_INTEROP_OUT=/tmp/w.midgar swift test --filter testBackupIsReadableByArch
-       python scripts/check_arch_interop.py /path/to/The-Library /tmp/w.midgar
+       python scripts/check_arch_interop.py /path/to/Midgar /tmp/w.midgar
 """
 import sys
 import tempfile
