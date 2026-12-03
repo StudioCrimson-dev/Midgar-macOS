@@ -404,6 +404,11 @@ public final class Store {
         (try? query("SELECT mime, data FROM images WHERE id=?", [id]) { ($0.string(0), $0.data(1)) })?.first
     }
 
+    /// Mime type and size of a stored attachment without loading its bytes.
+    public func imageInfo(_ id: String) -> (mime: String, size: Int)? {
+        (try? query("SELECT mime, length(data) FROM images WHERE id=?", [id]) { ($0.string(0), $0.int(1)) })?.first
+    }
+
     /// Forget uploads from a finished/cancelled session and delete them if nothing refers to them.
     public func discardPending(_ ids: some Sequence<String>) throws {
         pending.subtract(ids)

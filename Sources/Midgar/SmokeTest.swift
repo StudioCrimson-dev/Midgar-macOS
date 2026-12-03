@@ -42,12 +42,47 @@ enum SmokeTest {
         }
         try await step(6, "search") { model.searchText = "ice" }
         model.searchText = ""
+        if let pdf = try seedPDF(store, bookId: bookId) {
+            model.reloadChapters()
+            try await step(7, "pdf-chapter", waitForPDF: true) { model.selectChapter(pdf.chapter) }
+            try await step(8, "pdf-card", waitForPage: true) { model.selectChapter(pdf.embedChapter) }
+            try await step(9, "pdf-window", waitForPDF: true) { model.openPDF(pdf.attachment) }
+        }
     }
 
-    private static func step(_ n: Int, _ name: String, waitForPage: Bool = false, _ action: () throws -> Void) async throws {
+    /// A PDF chapter plus a chapter that embeds the same PDF, from `MIDGAR_SMOKE_PDF`.
+    private static func seedPDF(_ store: Store, bookId: String) throws -> (chapter: String, embedChapter: String, attachment: String)? {
+        guard let path = ProcessInfo.processInfo.environment["MIDGAR_SMOKE_PDF"], !path.isEmpty,
+              let data = FileManager.default.contents(atPath: path) else {
+            log("no MIDGAR_SMOKE_PDF; skipping PDF steps")
+            return nil
+        }
+        let res = Transfer.importPDFs(store, bookId: bookId, files: [((path as NSString).lastPathComponent, data)]) { d, _ in
+            PDFService.documentTitle(d)
+        }
+        guard let chapter = res.chapters.first, let id = Attachments.pdfChapterId(chapter.content) else {
+            throw LibraryError("PDF import failed: \(res.errors.joined(separator: "; "))")
+        }
+        let embed = try store.createChapter(bookId: bookId, title: "Charts and Maps", content: """
+            The expedition's atlas is kept with the ship's papers:
+
+            \(Attachments.embed(title: chapter.title, id: id))
+
+            Open it to follow the route.
+            """)
+        return (chapter.id, embed.id, id)
+    }
+
+    private static func step(_ n: Int, _ name: String, waitForPage: Bool = false, waitForPDF: Bool = false,
+                             _ action: () throws -> Void) async throws {
         log("step \(n): \(name)")
         let before = ReaderWebView.lastLoaded
+        let pdfBefore = PDFController.lastLoaded
         try action()
+        if waitForPDF {
+            for _ in 0..<60 where PDFController.lastLoaded == pdfBefore { try await Task.sleep(nanoseconds: 250_000_000) }
+            log(PDFController.lastLoaded == pdfBefore ? "  PDF did not open within 15 s" : "  PDF opened")
+        }
         if waitForPage {
             for _ in 0..<40 where ReaderWebView.lastLoaded == before { try await Task.sleep(nanoseconds: 250_000_000) }
             log(ReaderWebView.lastLoaded == before ? "  page did not finish loading within 10 s" : "  page loaded")
@@ -57,7 +92,8 @@ enum SmokeTest {
     }
 
     private static func capture(to url: URL) throws {
-        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else {
+        // The frontmost window: the main one, or a PDF window the step just opened.
+        guard let window = NSApp.orderedWindows.first(where: { $0.isVisible && $0.canBecomeMain }) else {
             throw LibraryError("no window to capture")
         }
         guard let image = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(window.windowNumber),

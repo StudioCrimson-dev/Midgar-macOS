@@ -39,6 +39,14 @@ struct MidgarApp: App {
         }
         .defaultSize(width: 1260, height: 820)
         .commands { MidgarCommands(model: model) }
+
+        // Embedded PDFs open in their own window, so they can sit beside the chapter.
+        WindowGroup("PDF", id: "pdf", for: String.self) { $id in
+            PDFWindowView(attachmentId: id)
+                .environmentObject(model)
+                .frame(minWidth: 520, minHeight: 420)
+        }
+        .defaultSize(width: 900, height: 1000)
     }
 }
 
@@ -58,6 +66,8 @@ struct MidgarCommands: Commands {
             Divider()
             Button("Import Markdown into Book…") { model.importMarkdown() }
                 .keyboardShortcut("i", modifiers: [.command, .option]).disabled(!hasBook)
+            Button("Import PDFs into Book…") { model.importPDFs() }
+                .keyboardShortcut("i", modifiers: [.command, .option, .shift]).disabled(!hasBook)
             Button("Import Books from Export…") { model.importZip() }
             Divider()
             Button("Export Book as Markdown…") {
@@ -98,7 +108,7 @@ struct MidgarCommands: Commands {
             Button("Scene Break") { model.insertBlock("---") }.disabled(!editing)
             Divider()
             Button("Link…") { model.insertLink() }.keyboardShortcut("k").disabled(!editing)
-            Button("Insert Pictures…") { model.pickImages() }.keyboardShortcut("i", modifiers: [.command, .shift]).disabled(!editing)
+            Button("Insert Pictures or PDFs…") { model.pickImages() }.keyboardShortcut("i", modifiers: [.command, .shift]).disabled(!editing)
             Divider()
             Button(model.editor?.showPreview == true ? "Show Editor" : "Show Preview") { model.editor?.showPreview.toggle() }
                 .keyboardShortcut("p", modifiers: [.command, .shift]).disabled(!editing)

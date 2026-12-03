@@ -49,6 +49,7 @@ public enum Images {
         case "image/bmp": return ".bmp"
         case "image/heic": return ".heic"
         case "image/tiff": return ".tiff"
+        case Attachments.pdfMime: return ".pdf"
         default: return ".bin"
         }
     }

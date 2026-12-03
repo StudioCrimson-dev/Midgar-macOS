@@ -90,6 +90,16 @@ Library…* (`⇧⌘B`). Midgar also keeps a daily snapshot automatically.
 - **Editor** — Markdown with a formatting toolbar and *Format* menu,
   **Write / Preview**, spell-checking, undo, word and character counts, and an
   unsaved-changes guard (switching chapters or quitting always asks).
+- **PDFs** — *Import PDFs into Book…* (`⌥⇧⌘I`) adds each PDF as its own
+  chapter, tagged `PDF`. The file is stored byte-for-byte inside the
+  library — never converted — and opens in a viewer built on PDFKit (the
+  engine behind Preview): continuous scrolling, page thumbnails and outline,
+  zoom and fit, find, text selection, working links and password-protected
+  files. Midgar remembers the page and zoom you left each PDF at.
+  *Save a Copy…* gives you back the original file; *Open in Another App*
+  hands it to Preview or your default PDF app. PDFs can also be inserted into
+  any chapter from the editor; they appear as a card with a preview of the
+  first page, and clicking it opens the PDF in its own window.
 - **Pictures** — paste, drag-and-drop or insert. Large photos are downscaled;
   HEIC photos from iPhone are converted so other Midgar apps can show them.
 - **Search** — the search field at the top of the sidebar searches book
@@ -109,6 +119,7 @@ Library…* (`⇧⌘B`). Midgar also keeps a daily snapshot automatically.
 | `⌃⌘↑` / `⌃⌘↓`| Move chapter up / down          |
 | `⌥⌘D`        | Edit book details               |
 | `⌥⌘I`        | Import Markdown into the book   |
+| `⌥⇧⌘I`       | Import PDFs into the book       |
 | `⇧⌘B`        | Back up library                 |
 | `⌥⌘F`        | Search the library              |
 | `⌘+` / `⌘-` / `⌘0` | Reader text size          |
@@ -117,7 +128,7 @@ Library…* (`⇧⌘B`). Midgar also keeps a daily snapshot automatically.
 | `⇧⌘P`        | Toggle Write / Preview          |
 | `⌘B` / `⌘I`  | Bold / italic                   |
 | `⌘K`         | Insert link                     |
-| `⇧⌘I`        | Insert pictures                 |
+| `⇧⌘I`        | Insert pictures or PDFs         |
 | `⌥⌘1` / `⌥⌘2`| Heading / subheading            |
 | `⌘'`         | Quote                           |
 
