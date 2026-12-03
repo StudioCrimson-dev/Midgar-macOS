@@ -11,7 +11,7 @@ final class MarkdownTextView: NSTextView {
 
     private static func imageURLs(_ pb: NSPasteboard) -> [URL] {
         let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        return urls.filter { Images.mime(forName: $0.lastPathComponent) != nil }
+        return urls.filter { Images.mime(forName: $0.lastPathComponent) != nil || $0.pathExtension.lowercased() == "pdf" }
     }
 
     override func paste(_ sender: Any?) {
@@ -161,7 +161,7 @@ extension LibraryModel {
 
     func pickImages() {
         guard editor != nil else { return }
-        let urls = Panels.open(title: "Insert Pictures", types: [.image], multiple: true)
+        let urls = Panels.open(title: "Insert Pictures or PDFs", types: [.image, .pdf], multiple: true)
         if !urls.isEmpty { insertImages(urls) }
     }
 
@@ -257,8 +257,8 @@ struct EditorView: View {
                 } label: { Image(systemName: "textformat") }
                     .help("Paragraph style")
                 Button { model.insertLink() } label: { Image(systemName: "link") }.help("Link (⌘K)")
-                Button { model.pickImages() } label: { Image(systemName: "photo") }
-                    .help("Insert pictures (⇧⌘I) — you can also paste or drop them")
+                Button { model.pickImages() } label: { Image(systemName: "photo.on.rectangle") }
+                    .help("Insert pictures or PDFs (⇧⌘I) — you can also paste or drop them")
                 Button("Done") { model.closeEditor() }.help("Close the editor (⎋)")
                 Button("Save") { model.saveEditor() }
                     .buttonStyle(.borderedProminent)

@@ -68,6 +68,8 @@ final class LibraryModel: ObservableObject {
     @Published var readerZoom: Double
     @Published var readerFont: String
     @Published var columnVisibility: NavigationSplitViewVisibility = .all
+    /// Opens a PDF window (set by the main window, which can reach SwiftUI's `openWindow`).
+    var openPDFWindow: ((String) -> Void)?
 
     private var covers: [String: NSImage] = [:]
     private var bannerTask: Task<Void, Never>?
@@ -110,6 +112,31 @@ final class LibraryModel: ObservableObject {
     func chapterNumber(_ chapter: Chapter) -> Int? {
         guard !chapter.isInfo, let idx = chapters.firstIndex(of: chapter) else { return nil }
         return chapters[...idx].filter { !$0.isInfo }.count
+    }
+
+    /// The PDF a chapter consists of, if it's a PDF chapter.
+    func pdfId(of chapter: Chapter) -> String? {
+        guard let id = Attachments.pdfChapterId(chapter.content), store?.imageInfo(id)?.mime == Attachments.pdfMime else { return nil }
+        return id
+    }
+
+    /// The title an embedded attachment was given in the open book (its alt text), for window titles.
+    func attachmentTitle(_ id: String) -> String {
+        let re = try? NSRegularExpression(pattern: #"!\[([^\]\n]*)\]\(img:"# + NSRegularExpression.escapedPattern(for: id) + #"\)"#)
+        for text in chapters.map(\.content) + [editor?.text].compactMap({ $0 }) {
+            let ns = text as NSString
+            if let m = re?.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) {
+                let t = ns.substring(with: m.range(at: 1)).trimmingCharacters(in: .whitespaces)
+                if !t.isEmpty { return t }
+            }
+        }
+        return "PDF"
+    }
+
+    /// Open an embedded PDF in its own window.
+    func openPDF(_ id: String) {
+        guard store?.imageInfo(id)?.mime == Attachments.pdfMime else { show("That PDF is missing from the library", error: true); return }
+        openPDFWindow?(id)
     }
 
     func eyebrow(for chapter: Chapter) -> String {
@@ -327,6 +354,13 @@ final class LibraryModel: ObservableObject {
         for url in urls {
             do {
                 let data = try Data(contentsOf: url)
+                if Attachments.isPDF(data) {                // stored untouched — never converted
+                    let id = try store.addImage(mime: Attachments.pdfMime, data: data)
+                    ed.sessionImages.insert(id)
+                    refs.append(Attachments.embed(title: PDFService.documentTitle(data)
+                                                  ?? Attachments.title(fromFileName: url.lastPathComponent), id: id))
+                    continue
+                }
                 let (blob, mime) = try ImageService.prepare(data, name: url.lastPathComponent)
                 let id = try store.addImage(mime: mime, data: blob)
                 ed.sessionImages.insert(id)
@@ -339,7 +373,7 @@ final class LibraryModel: ObservableObject {
             }
         }
         insertImageRefs(refs)
-        if failed > 0 { show("\(plural(failed, "file")) couldn't be read as a picture", error: true) }
+        if failed > 0 { show("\(plural(failed, "file")) couldn't be read as a picture or PDF", error: true) }
     }
 
     func insertImageData(_ data: Data) {
@@ -396,6 +430,24 @@ final class LibraryModel: ObservableObject {
             msg += " — \(plural(res.errors.count, "file")) skipped"
         }
         show(msg, error: res.unmatchedImages > 0)
+    }
+
+    func importPDFs() {
+        guard let store, let bookId = selectedBookId, confirmLeaveEditor() else { return }
+        let urls = Panels.open(title: "Import PDFs — each becomes a chapter", types: [.pdf], multiple: true)
+        guard !urls.isEmpty else { return }
+        let files = urls.sorted { Transfer.naturalLess($0.lastPathComponent, $1.lastPathComponent) }
+            .compactMap { url in (try? Data(contentsOf: url)).map { (name: url.lastPathComponent, data: $0) } }
+        let res = Transfer.importPDFs(store, bookId: bookId, files: files) { data, _ in PDFService.documentTitle(data) }
+        guard let first = res.chapters.first else {
+            show(res.errors.first ?? "Nothing was imported", error: true)
+            return
+        }
+        reloadBooks()
+        selectedChapterId = first.id
+        var msg = "Imported \(plural(res.chapters.count, "PDF"))"
+        if !res.errors.isEmpty { msg += " — \(plural(res.errors.count, "file")) skipped (not a PDF)" }
+        show(msg, error: !res.errors.isEmpty)
     }
 
     func export(bookIds: [String]?, name: String) {

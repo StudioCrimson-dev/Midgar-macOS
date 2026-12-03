@@ -63,6 +63,7 @@ jobs:
         run: |
           export MIDGAR_DATA_DIR="$RUNNER_TEMP/midgar-smoke"
           export MIDGAR_SMOKE=1
+          export MIDGAR_SMOKE_PDF="$PWD/Tests/MidgarCoreTests/Fixtures/sample.pdf"
           mkdir -p "$MIDGAR_DATA_DIR" shots
           dist/Midgar.app/Contents/MacOS/Midgar &
           pid=$!

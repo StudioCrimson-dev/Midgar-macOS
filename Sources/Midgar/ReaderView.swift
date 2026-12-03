@@ -13,7 +13,8 @@ enum ReaderPage {
                      zoom: Double, font: String) -> String {
         let content = body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? "<p class=\"empty\">This chapter is empty.</p>"
-            : Markdown.render(body) { id in store.image(id) == nil ? nil : "midgar-img://image/\(id)" }
+            : Markdown.render(body, resolver: { id in store.imageInfo(id) == nil ? nil : "midgar-img://image/\(id)" },
+                              embeds: { id in PDFPreview.card(id, store: store) })
         var pager = ""
         if prev != nil || next != nil {
             pager = "<nav class=\"pager\">"
@@ -71,6 +72,10 @@ enum ReaderPage {
         .img-note { display: inline-block; font: .8rem -apple-system, sans-serif; color: var(--dim);
           border: 1px dashed var(--rule); border-radius: 6px; padding: .3em .7em; }
         .empty { color: var(--dim); font-style: italic; }
+        a.embed { display: block; width: fit-content; max-width: 100%; margin: 1.8em auto; padding: 14px 14px 10px;
+          border: 1px solid var(--rule); border-radius: 12px; background: var(--code); text-decoration: none; color: inherit; }
+        a.embed img { margin: 0 auto 10px; max-height: 380px; border-radius: 3px; box-shadow: 0 1px 4px rgba(0,0,0,.28); }
+        .embed-caption { display: block; text-align: center; font: .82rem -apple-system, sans-serif; color: \(accent); }
         nav.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 4rem; padding-top: 1.4rem;
           border-top: 1px solid var(--rule); font: .9rem -apple-system, sans-serif; }
         nav.pager a { text-decoration: none; display: flex; flex-direction: column; max-width: 48%; }
@@ -80,14 +85,23 @@ enum ReaderPage {
     }
 }
 
-/// Serves `midgar-img://image/<id>` from the library.
+/// Serves `midgar-img://image/<id>` from the library, and `midgar-img://pdfpreview/<id>` (the first page of
+/// an embedded PDF, for its card).
 final class ImageSchemeHandler: NSObject, WKURLSchemeHandler {
     private let store: Store?     // WebKit calls this on the main thread, like all other store access
 
     init(store: Store?) { self.store = store }
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
-        guard let url = task.request.url, let img = store?.image(url.lastPathComponent) else {
+        if let url = task.request.url, url.host == "pdfpreview", let store,
+           let png = PDFPreview.info(url.lastPathComponent, store: store)?.png {
+            task.didReceive(URLResponse(url: url, mimeType: "image/png", expectedContentLength: png.count, textEncodingName: nil))
+            task.didReceive(png)
+            task.didFinish()
+            return
+        }
+        guard let url = task.request.url, url.host == "image", let img = store?.image(url.lastPathComponent),
+              img.mime != Attachments.pdfMime else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
@@ -115,6 +129,7 @@ struct ReaderWebView: NSViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate {
         var lastHTML = ""
         var onPager: (String) -> Void = { _ in }
+        var onOpenPDF: (String) -> Void = { _ in }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -125,7 +140,9 @@ struct ReaderWebView: NSViewRepresentable {
             }
             decisionHandler(.cancel)
             guard action.navigationType == .linkActivated else { return }
-            if url.scheme == "midgar-nav" {
+            if url.scheme == "midgar-pdf" {
+                onOpenPDF(String(url.absoluteString.dropFirst("midgar-pdf:".count)))
+            } else if url.scheme == "midgar-nav" {
                 onPager(url.host ?? "")
             } else if ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") {
                 NSWorkspace.shared.open(url)
@@ -162,6 +179,7 @@ struct ReaderWebView: NSViewRepresentable {
 
     func updateNSView(_ web: WKWebView, context: Context) {
         context.coordinator.onPager = onPager
+        context.coordinator.onOpenPDF = { [model] id in model.openPDF(id) }
         if context.coordinator.lastHTML != html {
             context.coordinator.lastHTML = html
             web.loadHTMLString(html, baseURL: nil)

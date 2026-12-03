@@ -6,6 +6,7 @@ import SwiftUI
 /// Books | Chapters | Reader (or editor), with library search in the toolbar.
 struct RootView: View {
     @EnvironmentObject var model: LibraryModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         if let error = model.loadError {
@@ -31,6 +32,7 @@ struct RootView: View {
             .overlay(alignment: .bottom) { BannerView() }
             .navigationTitle(model.editor.map { $0.title.isEmpty ? "New Chapter" : $0.title } ?? model.selectedBook?.title ?? "Midgar")
             .navigationSubtitle(model.editor?.isDirty == true ? "Edited" : "")
+            .onAppear { model.openPDFWindow = { openWindow(id: "pdf", value: $0) } }
         }
     }
 }
@@ -161,6 +163,12 @@ struct ChapterColumn: View {
                                 .frame(width: 22, alignment: .trailing)
                             Text(chapter.title).lineLimit(1)
                             Spacer(minLength: 4)
+                            if model.pdfId(of: chapter) != nil {
+                                Text("PDF").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white)
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(Capsule().fill(Color.red.opacity(0.8)))
+                                    .help("PDF document")
+                            }
                             if chapter.isInfo {
                                 Text("INFO").font(.system(size: 9, weight: .heavy)).foregroundStyle(.white)
                                     .padding(.horizontal, 6).padding(.vertical, 2)
@@ -208,6 +216,23 @@ struct DetailView: View {
     var body: some View {
         if let editor = model.editor {
             EditorView(editor: editor)
+        } else if let book = model.selectedBook, let chapter = model.selectedChapter, let idx = model.chapterIndex,
+                  let store = model.store, let pdfId = model.pdfId(of: chapter) {
+            PDFReaderView(store: store, attachmentId: pdfId, title: chapter.title)
+                .id(pdfId)
+                .toolbar {
+                    ToolbarItemGroup {
+                        ControlGroup {
+                            Button { model.step(-1) } label: { Image(systemName: "chevron.up") }
+                                .disabled(idx == 0).help("Previous Chapter (⌥⌘↑)")
+                            Button { model.step(1) } label: { Image(systemName: "chevron.down") }
+                                .disabled(idx + 1 >= model.chapters.count).help("Next Chapter (⌥⌘↓)")
+                        }
+                        Button { model.editChapter() } label: { Label("Edit", systemImage: "pencil") }
+                            .help("Edit Chapter (⌘E) — rename it, or add notes around the PDF")
+                    }
+                }
+                .navigationSubtitle(book.title + " · PDF")
         } else if let book = model.selectedBook, let chapter = model.selectedChapter, let idx = model.chapterIndex,
                   let store = model.store {
             let chapters = model.chapters
@@ -277,6 +302,7 @@ struct BookOverview: View {
             HStack(spacing: 8) {
                 Button("New Chapter") { model.newChapter() }.buttonStyle(.borderedProminent)
                 Button("Import Markdown…") { model.importMarkdown() }
+                Button("Import PDFs…") { model.importPDFs() }
                 Button("Edit Details…") { model.editBook() }
             }
             .fixedSize()                      // never truncate the button labels

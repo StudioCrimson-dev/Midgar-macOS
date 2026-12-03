@@ -12,20 +12,33 @@ public enum Markdown {
     /// Image id → URL to use in `<img src>` (or nil when the picture is missing).
     public typealias ImageResolver = (String) -> String?
 
+    /// A non-picture attachment (e.g. a PDF) shown as a card that opens it.
+    public struct EmbedCard {
+        public var previewSrc: String?
+        public var href: String
+        public var caption: String
+        public init(previewSrc: String?, href: String, caption: String) {
+            self.previewSrc = previewSrc; self.href = href; self.caption = caption
+        }
+    }
+
+    /// Image id → a card if the attachment isn't a picture (e.g. a PDF), else nil.
+    public typealias EmbedResolver = (String) -> EmbedCard?
+
     public static func esc(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
             .replacingOccurrences(of: "'", with: "&#39;")
     }
 
-    public static func render(_ md: String?, resolver: ImageResolver? = nil) -> String {
+    public static func render(_ md: String?, resolver: ImageResolver? = nil, embeds: EmbedResolver? = nil) -> String {
         let text = (md ?? "").replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .replacingOccurrences(of: "\u{0}", with: "")
         let lines = text.components(separatedBy: "\n").map { line -> String in
             let tabs = line.prefix { $0 == "\t" }.count
             return tabs == 0 ? line : String(repeating: "    ", count: tabs) + line.dropFirst(tabs)
         }
-        return Renderer(resolver: resolver).blocks(lines)
+        return Renderer(resolver: resolver, embeds: embeds).blocks(lines)
     }
 }
 
@@ -123,6 +136,7 @@ private func indent(_ line: String) -> Int { line.prefix { $0 == " " }.count }
 
 private struct Renderer {
     let resolver: Markdown.ImageResolver?
+    let embeds: Markdown.EmbedResolver?
 
     static func isBlockStart(_ line: String, inParagraph: Bool) -> Bool {
         if fenceRe.match(line) != nil || headingRe.match(line) != nil || hrRe.match(line) != nil
@@ -314,6 +328,11 @@ private struct Renderer {
                 + (alt.isEmpty ? "" : ": " + alt) + "</span>"
         }
         if let stored = imgIdRe.match(u) {
+            if let card = embeds?(stored[1]) {     // a PDF: preview card that opens the viewer
+                return "<a class=\"embed\" href=\"\(Markdown.esc(card.href))\" title=\"Open\">"
+                    + (card.previewSrc.map { "<img src=\"\($0)\" alt=\"\(alt)\">" } ?? "")
+                    + "<span class=\"embed-caption\">\(Markdown.esc(card.caption))</span></a>"
+            }
             guard let src = resolver?(stored[1]), !src.isEmpty else {
                 return "<span class=\"img-note\">Missing image" + (alt.isEmpty ? "" : ": " + alt) + "</span>"
             }

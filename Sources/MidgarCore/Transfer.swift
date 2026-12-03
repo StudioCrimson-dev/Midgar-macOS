@@ -82,6 +82,8 @@ public enum Transfer {
         var result = ImportResult()
         let md = files.filter { isMarkdown($0.name) }.sorted { naturalLess($0.name, $1.name) }
         let imgs = files.filter { Images.mime(forName: $0.name) != nil }
+        // PDFs are recognised by content, so files other apps exported as "<id>.bin" still match.
+        let pdfs = files.filter { !isMarkdown($0.name) && Images.mime(forName: $0.name) == nil && Attachments.isPDF($0.data) }
         guard !md.isEmpty else {
             result.errors.append("Pick at least one Markdown file.")
             return result
@@ -93,6 +95,16 @@ public enum Transfer {
             do {
                 let (blob, mime) = try prepare(data, name)
                 let id = try store.addImage(mime: mime, data: blob)
+                session.insert(id)
+                map[base.lowercased()] = id
+            } catch {
+                result.errors.append("\(base): \(error.localizedDescription)")
+            }
+        }
+        for (name, data) in pdfs {                 // stored untouched — never re-encoded
+            let base = (name as NSString).lastPathComponent
+            do {
+                let id = try store.addImage(mime: Attachments.pdfMime, data: data)
                 session.insert(id)
                 map[base.lowercased()] = id
             } catch {
@@ -112,6 +124,31 @@ public enum Transfer {
             }
         }
         try? store.discardPending(session)   // pictures no imported chapter refers to are dropped
+        return result
+    }
+
+    /// Add each PDF as its own chapter (title from `titleOf`, e.g. the document's own title, or the file name).
+    public static func importPDFs(_ store: Store, bookId: String, files: [(name: String, data: Data)],
+                                  titleOf: ((Data, String) -> String?)? = nil) -> ImportResult {
+        var result = ImportResult()
+        var session = Set<String>()
+        for (name, data) in files {
+            let base = (name as NSString).lastPathComponent
+            guard Attachments.isPDF(data) else {
+                result.errors.append("\(base): not a PDF")
+                continue
+            }
+            do {
+                let title = titleOf?(data, base) ?? Attachments.title(fromFileName: base)
+                let id = try store.addImage(mime: Attachments.pdfMime, data: data)
+                session.insert(id)
+                result.chapters.append(try store.createChapter(bookId: bookId, title: title,
+                                                               content: Attachments.embed(title: title, id: id)))
+            } catch {
+                result.errors.append("\(base): \(error.localizedDescription)")
+            }
+        }
+        try? store.discardPending(session)
         return result
     }
 
